@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { X } from 'lucide-react'
+import { Camera, ImagePlus, Trash2, X } from 'lucide-react'
 import { CATEGORIES, type CategoryId } from '../categories'
 import { db, type Exercise } from '../db'
+import { resizeImage, useBlobUrl } from '../image'
 
 interface Props {
   /** Si se pasa, edita ese ejercicio; si no, crea uno nuevo. */
@@ -15,14 +16,29 @@ export function ExerciseSheet({ exercise, defaultCategory, onClose, onSaved }: P
   const [name, setName] = useState(exercise?.name ?? '')
   const [cat, setCat] = useState<CategoryId>(exercise?.category ?? defaultCategory ?? 'pecho')
   const [error, setError] = useState('')
+  const [image, setImage] = useState<Blob | undefined>(exercise?.image)
+  const [loadingImg, setLoadingImg] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const preview = useBlobUrl(image)
+
+  async function pickImage(file: File) {
+    setLoadingImg(true)
+    try {
+      setImage(await resizeImage(file))
+    } catch {
+      setError('No se pudo cargar esa imagen.')
+    } finally {
+      setLoadingImg(false)
+    }
+  }
 
   useEffect(() => {
-    inputRef.current?.focus()
+    if (!exercise) inputRef.current?.focus()
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, exercise])
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -36,8 +52,9 @@ export function ExerciseSheet({ exercise, defaultCategory, onClose, onSaved }: P
       return
     }
     let id = exercise?.id
-    if (id) await db.exercises.update(id, { name: trimmed, category: cat })
-    else id = await db.exercises.add({ name: trimmed, category: cat, createdAt: Date.now() } as Exercise)
+    // En Dexie, `image: undefined` en un update borra la foto.
+    if (id) await db.exercises.update(id, { name: trimmed, category: cat, image })
+    else id = await db.exercises.add({ name: trimmed, category: cat, image, createdAt: Date.now() } as Exercise)
     onClose()
     onSaved?.(id!)
   }
@@ -85,7 +102,40 @@ export function ExerciseSheet({ exercise, defaultCategory, onClose, onSaved }: P
           </div>
         </div>
 
-        <button type="submit" className="btn primary big" disabled={!name.trim()}>
+        <div className="field">
+          <span>Foto (opcional)</span>
+          {preview ? (
+            <div className="photo-preview">
+              <img src={preview} alt="" />
+              <div className="photo-actions">
+                <button type="button" className="icon-btn glass" aria-label="Cambiar foto" onClick={() => fileRef.current?.click()}>
+                  <Camera size={18} />
+                </button>
+                <button type="button" className="icon-btn glass" aria-label="Quitar foto" onClick={() => setImage(undefined)}>
+                  <Trash2 size={18} />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="photo-drop" onClick={() => fileRef.current?.click()} disabled={loadingImg}>
+              <ImagePlus size={22} />
+              {loadingImg ? 'Procesando…' : 'Hacer foto o elegir de la galería'}
+            </button>
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) void pickImage(f)
+              e.target.value = ''
+            }}
+          />
+        </div>
+
+        <button type="submit" className="btn primary big" disabled={!name.trim() || loadingImg}>
           {exercise ? 'Guardar cambios' : 'Crear ejercicio'}
         </button>
       </form>

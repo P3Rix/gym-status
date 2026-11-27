@@ -1,11 +1,30 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { ArrowLeft, Check, History, Minus, Pencil, Plus, Trash2, Trophy, TrendingUp, X } from 'lucide-react'
-import { addSet, db, formatDate, formatWeight, groupByDate, today, type WorkoutSet } from '../db'
+import {
+  Camera,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  History,
+  Minus,
+  Pencil,
+  Plus,
+  Timer,
+  Trash2,
+  Trophy,
+  TrendingUp,
+  X,
+} from 'lucide-react'
+import { addSet, db, deleteExercise, formatDate, formatWeight, groupByDate, today, type WorkoutSet } from '../db'
 import { category } from '../categories'
-import { goBack, navigate } from '../router'
+import { navigate } from '../router'
 import { ProgressChart } from '../components/ProgressChart'
 import { ExerciseSheet } from '../components/ExerciseSheet'
+import { TopBar } from '../components/TopBar'
+import { isBetter } from '../stats'
+import { useBlobUrl } from '../image'
+import { usePrefs } from '../settings'
+import { startRest } from '../timer'
 
 const WEIGHT_STEP = 2.5
 
@@ -13,13 +32,13 @@ function parseNum(v: string): number {
   return Number(v.replace(',', '.'))
 }
 
-function isBetter(a: WorkoutSet, b: WorkoutSet) {
-  return b.weight > a.weight || (b.weight === a.weight && b.reps > a.reps)
-}
-
-export function ExerciseDetail({ id }: { id: number }) {
+export function ExerciseDetail({ id, routineId }: { id: number; routineId?: number }) {
   const exercise = useLiveQuery(() => db.exercises.get(id), [id], null)
   const sets = useLiveQuery(() => db.sets.where('exerciseId').equals(id).toArray(), [id])
+  const routine = useLiveQuery(() => (routineId ? db.routines.get(routineId) : undefined), [routineId])
+  const prefs = usePrefs()
+  const imageUrl = useBlobUrl(exercise?.image ?? undefined)
+  const [photoOpen, setPhotoOpen] = useState(false)
 
   const [weight, setWeight] = useState('')
   const [reps, setReps] = useState('')
@@ -73,6 +92,7 @@ export function ExerciseDetail({ id }: { id: number }) {
     if (!valid) return
     await addSet(id, w, r)
     navigator.vibrate?.(30)
+    if (prefs.autoRest) startRest(prefs.restSeconds)
     setJustSaved(true)
     setTimeout(() => setJustSaved(false), 900)
   }
@@ -83,11 +103,8 @@ export function ExerciseDetail({ id }: { id: number }) {
 
   async function remove() {
     if (!confirm(`¿Borrar "${exercise!.name}" y todo su historial (${sets!.length} series)?`)) return
-    await db.transaction('rw', db.exercises, db.sets, async () => {
-      await db.sets.where('exerciseId').equals(id).delete()
-      await db.exercises.delete(id)
-    })
-    navigate('/')
+    await deleteExercise(id)
+    navigate('/', { replace: true })
   }
 
   const step = (setter: (v: string) => void, value: string, delta: number, min: number) => {
@@ -104,13 +121,20 @@ export function ExerciseDetail({ id }: { id: number }) {
     else if (r > lastBest.reps) delta = { text: `+${r - lastBest.reps} reps vs. última vez`, tone: 'up' }
     else delta = { text: 'Igual que la última vez', tone: 'same' }
   }
+  // Posición dentro de la rutina (si se abrió desde una).
+  const routineIds = routine?.exerciseIds ?? []
+  const pos = routineIds.indexOf(id)
+  const prevId = pos > 0 ? routineIds[pos - 1] : undefined
+  const nextId = pos >= 0 && pos < routineIds.length - 1 ? routineIds[pos + 1] : undefined
+  const goTo = (exId: number) => navigate(`/rutina/${routineId}/ejercicio/${exId}`, { replace: true })
+
   const isNewRecord = valid && (!bestBeforeToday || isBetter(bestBeforeToday, { weight: w, reps: r } as WorkoutSet))
 
   return (
     <div style={{ '--cat': cat.color } as React.CSSProperties}>
       <TopBar
         title={exercise.name}
-        badge={cat.label}
+        badge={routine && pos >= 0 ? `${routine.name} · ${pos + 1}/${routineIds.length}` : cat.label}
         action={
           <button className="icon-btn glass" aria-label="Editar ejercicio" onClick={() => setEditing(true)}>
             <Pencil size={18} />
@@ -119,6 +143,12 @@ export function ExerciseDetail({ id }: { id: number }) {
       />
 
       <main className="content">
+        {imageUrl && (
+          <button className="exercise-photo" onClick={() => setPhotoOpen(true)} aria-label="Ver foto">
+            <img src={imageUrl} alt={exercise.name} />
+          </button>
+        )}
+
         {lastSession ? (
           <section className="card last-card">
             <div className="card-head">
@@ -194,6 +224,13 @@ export function ExerciseDetail({ id }: { id: number }) {
             )}
           </button>
 
+          {!prefs.autoRest && (
+            <button className="btn ghost" onClick={() => startRest(prefs.restSeconds)}>
+              <Timer size={18} /> Descanso {Math.floor(prefs.restSeconds / 60)}:
+              {String(prefs.restSeconds % 60).padStart(2, '0')}
+            </button>
+          )}
+
           {todaySets.length > 0 && (
             <ol className="today-sets">
               {todaySets.map((s, i) => (
@@ -210,6 +247,23 @@ export function ExerciseDetail({ id }: { id: number }) {
             </ol>
           )}
         </section>
+
+        {routine && pos >= 0 && (
+          <nav className="routine-nav">
+            <button className="btn ghost" disabled={prevId === undefined} onClick={() => prevId && goTo(prevId)}>
+              <ChevronLeft size={18} /> Anterior
+            </button>
+            {nextId !== undefined ? (
+              <button className="btn primary" onClick={() => goTo(nextId)}>
+                Siguiente <ChevronRight size={18} />
+              </button>
+            ) : (
+              <button className="btn primary" onClick={() => navigate(`/rutina/${routineId}`, { replace: true })}>
+                <Check size={18} /> Terminar
+              </button>
+            )}
+          </nav>
+        )}
 
         {groups.length >= 2 && (
           <section className="card">
@@ -254,28 +308,26 @@ export function ExerciseDetail({ id }: { id: number }) {
           </section>
         )}
 
-        <button className="btn danger" onClick={remove}>
-          <Trash2 size={16} /> Borrar ejercicio
-        </button>
+        <div className="footer-actions">
+          <button className="btn ghost" onClick={() => setEditing(true)}>
+            <Camera size={16} /> {exercise.image ? 'Cambiar foto' : 'Añadir foto'}
+          </button>
+          <button className="btn danger" onClick={remove}>
+            <Trash2 size={16} /> Borrar
+          </button>
+        </div>
       </main>
 
       {editing && <ExerciseSheet exercise={exercise} onClose={() => setEditing(false)} />}
+      {photoOpen && imageUrl && (
+        <div className="lightbox" onClick={() => setPhotoOpen(false)}>
+          <img src={imageUrl} alt={exercise.name} />
+          <button className="icon-btn glass" aria-label="Cerrar">
+            <X size={20} />
+          </button>
+        </div>
+      )}
     </div>
-  )
-}
-
-function TopBar({ title, badge, action }: { title: string; badge?: string; action?: React.ReactNode }) {
-  return (
-    <header className="topbar">
-      <button className="icon-btn glass" aria-label="Volver" onClick={goBack}>
-        <ArrowLeft size={20} />
-      </button>
-      <div className="topbar-title">
-        {badge && <span className="badge">{badge}</span>}
-        <h1>{title}</h1>
-      </div>
-      {action ?? <span className="icon-btn" aria-hidden />}
-    </header>
   )
 }
 

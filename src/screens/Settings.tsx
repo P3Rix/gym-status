@@ -1,13 +1,19 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
-import { ArrowLeft, Download, ShieldCheck, Upload } from 'lucide-react'
+import { Bell, Download, ShieldCheck, Timer, Upload } from 'lucide-react'
 import { db, exportData, importData, today } from '../db'
-import { goBack } from '../router'
+import { TopBar } from '../components/TopBar'
+import { setPrefs, usePrefs } from '../settings'
+
+const REST_OPTIONS = [45, 60, 90, 120, 150, 180, 240]
+const fmtRest = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)
 
 export function Settings() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [msg, setMsg] = useState('')
   const counts = useLiveQuery(async () => ({ ex: await db.exercises.count(), sets: await db.sets.count() }))
+  const prefs = usePrefs()
+  const [notif, setNotif] = useState(() => ('Notification' in window ? Notification.permission : 'unsupported'))
 
   async function doExport() {
     const data = JSON.stringify(await exportData(), null, 2)
@@ -43,15 +49,7 @@ export function Settings() {
 
   return (
     <>
-      <header className="topbar">
-        <button className="icon-btn glass" aria-label="Volver" onClick={goBack}>
-          <ArrowLeft size={20} />
-        </button>
-        <div className="topbar-title">
-          <h1>Ajustes</h1>
-        </div>
-        <span className="icon-btn" aria-hidden />
-      </header>
+      <TopBar title="Ajustes" />
       <main className="content">
         {counts && (
           <div className="stats">
@@ -69,6 +67,60 @@ export function Settings() {
             </div>
           </div>
         )}
+
+        <section className="card">
+          <div className="card-head">
+            <Timer size={16} />
+            <h2>Descanso entre series</h2>
+          </div>
+          <div className="cat-picker">
+            {REST_OPTIONS.map((sec) => (
+              <button
+                key={sec}
+                className={`pill ${prefs.restSeconds === sec ? 'active' : ''}`}
+                onClick={() => setPrefs({ restSeconds: sec })}
+              >
+                {fmtRest(sec)}
+              </button>
+            ))}
+          </div>
+          <label className="switch-row">
+            <span>
+              <strong>Empezar solo al guardar una serie</strong>
+              <span className="hint">Si lo desactivas, tendrás un botón para iniciarlo cuando quieras.</span>
+            </span>
+            <input
+              type="checkbox"
+              className="switch"
+              checked={prefs.autoRest}
+              onChange={(e) => setPrefs({ autoRest: e.target.checked })}
+            />
+          </label>
+          {notif !== 'unsupported' && (
+            <div className="switch-row">
+              <span>
+                <strong>
+                  <Bell size={14} /> Avisar con notificación
+                </strong>
+                <span className="hint">
+                  {notif === 'granted'
+                    ? 'Activado: si sales de la app (p. ej. a la música), te llegará un aviso al acabar el descanso.'
+                    : notif === 'denied'
+                      ? 'Bloqueado. Actívalo en los ajustes de Chrome → Notificaciones para este sitio.'
+                      : 'Útil si cambias a otra app mientras descansas.'}
+                </span>
+              </span>
+              {notif === 'default' && (
+                <button
+                  className="btn ghost small"
+                  onClick={async () => setNotif(await Notification.requestPermission())}
+                >
+                  Activar
+                </button>
+              )}
+            </div>
+          )}
+        </section>
 
         <section className="card">
           <div className="card-head">
