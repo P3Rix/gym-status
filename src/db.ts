@@ -1,8 +1,10 @@
-import Dexie, { type EntityTable } from 'dexie'
+import Dexie, { type EntityTable, type Table } from 'dexie'
+import { DEFAULT_EXERCISES, type CategoryId } from './categories'
 
 export interface Exercise {
   id: number
   name: string
+  category: CategoryId
   createdAt: number
 }
 
@@ -26,24 +28,60 @@ db.version(1).stores({
   sets: '++id, exerciseId, date, [exerciseId+date]',
 })
 
+// v2: categorías + ejercicios por defecto (sin duplicar los que ya existan).
+db.version(2)
+  .stores({ exercises: '++id, &name, category' })
+  .upgrade(async (tx) => {
+    const table = tx.table('exercises') as Table<Exercise, number>
+    const existing = await table.toArray()
+    for (const ex of existing) {
+      const match = DEFAULT_EXERCISES.find(([n]) => n.toLowerCase() === ex.name.toLowerCase())
+      await table.update(ex.id, { category: match?.[1] ?? 'otros' })
+    }
+    await seedDefaults(table)
+  })
+
+db.on('populate', (tx) => seedDefaults(tx.table('exercises') as Table<Exercise, number>))
+
+async function seedDefaults(table: Table<Exercise, number>) {
+  const names = new Set((await table.toArray()).map((e) => e.name.toLowerCase()))
+  const now = Date.now()
+  const missing = DEFAULT_EXERCISES.filter(([n]) => !names.has(n.toLowerCase())).map(
+    ([name, category], i) => ({ name, category, createdAt: now + i }) as Exercise,
+  )
+  await table.bulkAdd(missing)
+}
+
 // Pide al navegador que no borre los datos si se queda sin espacio.
 navigator.storage?.persist?.().catch(() => {})
 
-export function today(): string {
-  const d = new Date()
+/** Fecha local YYYY-MM-DD de hoy (o de hace `daysAgo` días). */
+export function today(daysAgo = 0): string {
+  const d = new Date(Date.now() - daysAgo * 864e5)
   const off = d.getTimezoneOffset() * 60000
   return new Date(d.getTime() - off).toISOString().slice(0, 10)
 }
 
+export function addSet(exerciseId: number, weight: number, reps: number) {
+  return db.sets.add({ exerciseId, date: today(), weight, reps, createdAt: Date.now() } as WorkoutSet)
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+export function formatLongToday(): string {
+  return cap(new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))
+}
+
 export function formatDate(date: string): string {
   if (date === today()) return 'Hoy'
+  if (date === today(1)) return 'Ayer'
   const [y, m, d] = date.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString('es-ES', {
+  return cap(new Date(y, m - 1, d).toLocaleDateString('es-ES', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
     year: y === new Date().getFullYear() ? undefined : 'numeric',
-  })
+  }))
 }
 
 export function formatWeight(w: number): string {
@@ -87,7 +125,15 @@ export async function importData(data: unknown): Promise<void> {
   await db.transaction('rw', db.exercises, db.sets, async () => {
     await db.sets.clear()
     await db.exercises.clear()
-    await db.exercises.bulkAdd(b.exercises!)
+    await db.exercises.bulkAdd(
+      b.exercises!.map((e) => ({
+        ...e,
+        category:
+          e.category ??
+          DEFAULT_EXERCISES.find(([n]) => n.toLowerCase() === e.name.toLowerCase())?.[1] ??
+          'otros',
+      })),
+    )
     await db.sets.bulkAdd(b.sets!)
   })
 }

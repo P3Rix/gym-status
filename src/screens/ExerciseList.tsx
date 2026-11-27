@@ -1,112 +1,193 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState, type FormEvent } from 'react'
-import { db, formatDate, formatWeight, groupByDate, type WorkoutSet } from '../db'
+import { useState } from 'react'
+import { ChevronRight, Dumbbell, Flame, Plus, Search, Settings, X } from 'lucide-react'
+import { db, formatDate, formatLongToday, formatWeight, groupByDate, today, type Exercise, type WorkoutSet } from '../db'
+import { CATEGORIES, category, type CategoryId } from '../categories'
 import { navigate } from '../router'
+import { ExerciseSheet } from '../components/ExerciseSheet'
+
+type Filter = 'todos' | CategoryId
+
+interface LastInfo {
+  date: string
+  best: WorkoutSet
+}
 
 export function ExerciseList() {
-  const [name, setName] = useState('')
-  const [error, setError] = useState('')
-  const [filter, setFilter] = useState('')
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<Filter>('todos')
+  const [creating, setCreating] = useState(false)
 
   const exercises = useLiveQuery(() => db.exercises.toArray())
   const sets = useLiveQuery(() => db.sets.toArray())
 
-  const lastByExercise = new Map<number, { date: string; best: WorkoutSet }>()
+  const last = new Map<number, LastInfo>()
   if (sets) {
     const byEx = new Map<number, WorkoutSet[]>()
     for (const s of sets) byEx.set(s.exerciseId, [...(byEx.get(s.exerciseId) ?? []), s])
     for (const [id, list] of byEx) {
       const [date, daySets] = groupByDate(list)[0]
       const best = daySets.reduce((a, b) => (b.weight > a.weight || (b.weight === a.weight && b.reps > a.reps) ? b : a))
-      lastByExercise.set(id, { date, best })
+      last.set(id, { date, best })
     }
   }
 
-  const sorted = (exercises ?? [])
-    .filter((e) => e.name.toLowerCase().includes(filter.trim().toLowerCase()))
-    .sort((a, b) => {
-      // Los usados más recientemente primero; los nunca usados, por nombre.
-      const da = lastByExercise.get(a.id)?.date ?? ''
-      const dbb = lastByExercise.get(b.id)?.date ?? ''
-      return dbb.localeCompare(da) || a.name.localeCompare(b.name, 'es')
-    })
+  const todayStr = today()
+  const todayCount = sets?.filter((s) => s.date === todayStr).length ?? 0
+  const weekAgo = today(6)
+  const weekDays = new Set(sets?.filter((s) => s.date >= weekAgo).map((s) => s.date)).size
 
-  async function add(e: FormEvent) {
-    e.preventDefault()
-    const trimmed = name.trim()
-    if (!trimmed) return
-    const existing = exercises?.find((x) => x.name.toLowerCase() === trimmed.toLowerCase())
-    if (existing) {
-      setError(`"${existing.name}" ya existe.`)
-      return
+  const q = query.trim().toLowerCase()
+  const visible = (exercises ?? [])
+    .filter((e) => (filter === 'todos' || e.category === filter) && e.name.toLowerCase().includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+
+  const recent =
+    filter === 'todos' && !q
+      ? visible
+          .filter((e) => last.has(e.id))
+          .sort((a, b) => last.get(b.id)!.date.localeCompare(last.get(a.id)!.date) || b.id - a.id)
+          .slice(0, 5)
+      : []
+
+  const sections: { title: string; items: Exercise[] }[] = []
+  if (recent.length) sections.push({ title: 'Recientes', items: recent })
+  if (filter === 'todos' && !q) {
+    for (const c of CATEGORIES) {
+      const items = visible.filter((e) => e.category === c.id)
+      if (items.length) sections.push({ title: c.label, items })
     }
-    const id = await db.exercises.add({ name: trimmed, createdAt: Date.now() } as never)
-    setName('')
-    setError('')
-    navigate(`/ejercicio/${id}`)
+  } else if (visible.length) {
+    sections.push({ title: q ? 'Resultados' : category(filter).label, items: visible })
   }
+
+  const dateLabel = formatLongToday()
 
   return (
     <>
-      <header className="topbar">
-        <h1>Gym Status</h1>
-        <button className="icon-btn" aria-label="Ajustes" onClick={() => navigate('/ajustes')}>
-          ⚙️
-        </button>
+      <header className="hero">
+        <div className="hero-top">
+          <div>
+            <p className="eyebrow">{dateLabel}</p>
+            <h1>Entrenamiento</h1>
+          </div>
+          <button className="icon-btn glass" aria-label="Ajustes" onClick={() => navigate('/ajustes')}>
+            <Settings size={20} />
+          </button>
+        </div>
+
+        <div className="stats">
+          <div className="stat">
+            <Dumbbell size={18} />
+            <div>
+              <strong>{todayCount}</strong>
+              <span>series hoy</span>
+            </div>
+          </div>
+          <div className="stat">
+            <Flame size={18} />
+            <div>
+              <strong>{weekDays}</strong>
+              <span>{weekDays === 1 ? 'día esta semana' : 'días esta semana'}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="search">
+          <Search size={18} />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar ejercicio…"
+          />
+          {query && (
+            <button className="icon-btn small" aria-label="Limpiar" onClick={() => setQuery('')}>
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        <div className="filters">
+          <button className={`pill ${filter === 'todos' ? 'active' : ''}`} onClick={() => setFilter('todos')}>
+            Todos
+          </button>
+          {CATEGORIES.map((c) => (
+            <button
+              key={c.id}
+              className={`pill ${filter === c.id ? 'active' : ''}`}
+              style={{ '--cat': c.color } as React.CSSProperties}
+              onClick={() => setFilter(filter === c.id ? 'todos' : c.id)}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
       </header>
 
       <main className="content">
-        <form className="row" onSubmit={add}>
-          <input
-            value={name}
-            onChange={(e) => {
-              setName(e.target.value)
-              setError('')
-            }}
-            placeholder="Nuevo ejercicio (p. ej. Press banca)"
-            enterKeyHint="done"
-          />
-          <button type="submit" className="btn primary" disabled={!name.trim()}>
-            Añadir
-          </button>
-        </form>
-        {error && <p className="error">{error}</p>}
-
-        {exercises && exercises.length > 6 && (
-          <input
-            className="search"
-            type="search"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="Buscar…"
-          />
-        )}
-
-        {exercises?.length === 0 && (
+        {exercises && sections.length === 0 && (
           <div className="empty">
-            <p>Aún no tienes ejercicios.</p>
-            <p>Añade el primero arriba y empieza a registrar tus series.</p>
+            <Dumbbell size={40} strokeWidth={1.5} />
+            <p>{q ? `Nada coincide con "${query.trim()}".` : 'No hay ejercicios en este grupo.'}</p>
+            <button className="btn ghost" onClick={() => setCreating(true)}>
+              Crear ejercicio
+            </button>
           </div>
         )}
 
-        <ul className="list">
-          {sorted.map((ex) => {
-            const last = lastByExercise.get(ex.id)
-            return (
-              <li key={ex.id}>
-                <button className="list-item" onClick={() => navigate(`/ejercicio/${ex.id}`)}>
-                  <span className="list-title">{ex.name}</span>
-                  <span className="list-sub">
-                    {last
-                      ? `${formatDate(last.date)} · ${formatWeight(last.best.weight)} × ${last.best.reps}`
-                      : 'Sin registros'}
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+        {sections.map((sec) => (
+          <section key={sec.title} className="group">
+            <h2 className="group-title">{sec.title}</h2>
+            <ul className="list">
+              {sec.items.map((ex) => (
+                <ExerciseRow key={ex.id} ex={ex} last={last.get(ex.id)} />
+              ))}
+            </ul>
+          </section>
+        ))}
       </main>
+
+      <button className="fab" aria-label="Nuevo ejercicio" onClick={() => setCreating(true)}>
+        <Plus size={26} strokeWidth={2.5} />
+      </button>
+
+      {creating && (
+        <ExerciseSheet
+          defaultCategory={filter === 'todos' ? undefined : filter}
+          onClose={() => setCreating(false)}
+          onSaved={(id) => navigate(`/ejercicio/${id}`)}
+        />
+      )}
     </>
+  )
+}
+
+function ExerciseRow({ ex, last }: { ex: Exercise; last?: LastInfo }) {
+  const c = category(ex.category)
+  const isToday = last?.date === today()
+  return (
+    <li>
+      <button className="row-item" onClick={() => navigate(`/ejercicio/${ex.id}`)}>
+        <span className="avatar" style={{ '--cat': c.color } as React.CSSProperties}>
+          {ex.name.charAt(0).toUpperCase()}
+        </span>
+        <span className="row-text">
+          <span className="row-title">{ex.name}</span>
+          <span className="row-sub">
+            {last ? (
+              <>
+                <span className={isToday ? 'today-tag' : undefined}>{formatDate(last.date)}</span>
+                {' · '}
+                {formatWeight(last.best.weight)} × {last.best.reps}
+              </>
+            ) : (
+              'Sin registros'
+            )}
+          </span>
+        </span>
+        <ChevronRight size={18} className="chev" />
+      </button>
+    </li>
   )
 }

@@ -25,6 +25,12 @@ export function ProgressChart({ groups }: { groups: [string, WorkoutSet[]][] }) 
   const x = (i: number) => PAD.left + (i * (W - PAD.left - PAD.right)) / Math.max(1, points.length - 1)
   const y = (v: number) => PAD.top + (1 - (v - lo) / (hi - lo)) * (H - PAD.top - PAD.bottom)
 
+  const area =
+    points.length > 1
+      ? `M${x(0)},${H - PAD.bottom} ` +
+        points.map((p, i) => `L${x(i).toFixed(1)},${y(p.max).toFixed(1)}`).join(' ') +
+        ` L${x(points.length - 1)},${H - PAD.bottom} Z`
+      : ''
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.max).toFixed(1)}`).join(' ')
   const short = (d: string) => {
     const [, m, day] = d.split('-')
@@ -34,6 +40,12 @@ export function ProgressChart({ groups }: { groups: [string, WorkoutSet[]][] }) 
 
   return (
     <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Evolución del peso máximo">
+      <defs>
+        <linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
       {ticks.map((t) => (
         <g key={t}>
           <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} className="grid" />
@@ -42,9 +54,16 @@ export function ProgressChart({ groups }: { groups: [string, WorkoutSet[]][] }) 
           </text>
         </g>
       ))}
+      <path d={area} fill="url(#chart-fill)" />
       <path d={path} className="line" />
       {points.map((p, i) => (
-        <circle key={p.date} cx={x(i)} cy={y(p.max)} r={3.5} className="dot">
+        <circle
+          key={p.date}
+          cx={x(i)}
+          cy={y(p.max)}
+          r={i === points.length - 1 ? 5 : 3}
+          className={i === points.length - 1 ? 'dot last' : 'dot'}
+        >
           <title>
             {p.date}: {formatWeight(p.max)}
           </title>

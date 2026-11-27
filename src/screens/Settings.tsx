@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
+import { ArrowLeft, Download, ShieldCheck, Upload } from 'lucide-react'
 import { db, exportData, importData, today } from '../db'
 import { goBack } from '../router'
 
@@ -43,26 +44,47 @@ export function Settings() {
   return (
     <>
       <header className="topbar">
-        <button className="icon-btn" aria-label="Volver" onClick={goBack}>
-          ←
+        <button className="icon-btn glass" aria-label="Volver" onClick={goBack}>
+          <ArrowLeft size={20} />
         </button>
-        <h1>Ajustes</h1>
+        <div className="topbar-title">
+          <h1>Ajustes</h1>
+        </div>
         <span className="icon-btn" aria-hidden />
       </header>
       <main className="content">
+        {counts && (
+          <div className="stats">
+            <div className="stat">
+              <div>
+                <strong>{counts.ex}</strong>
+                <span>ejercicios</span>
+              </div>
+            </div>
+            <div className="stat">
+              <div>
+                <strong>{counts.sets}</strong>
+                <span>series registradas</span>
+              </div>
+            </div>
+          </div>
+        )}
+
         <section className="card">
-          <h2>Copia de seguridad</h2>
+          <div className="card-head">
+            <ShieldCheck size={16} />
+            <h2>Copia de seguridad</h2>
+          </div>
           <p className="hint">
-            Tus datos se guardan solo en este móvil
-            {counts && ` (${counts.ex} ejercicios, ${counts.sets} series)`}. Exporta una copia de vez en cuando
-            por si cambias de móvil o borras los datos del navegador.
+            Tus datos se guardan solo en este móvil. Exporta una copia de vez en cuando por si cambias de móvil o
+            borras los datos del navegador.
           </p>
           <div className="row">
             <button className="btn primary" onClick={doExport}>
-              Exportar
+              <Download size={18} /> Exportar
             </button>
             <button className="btn ghost" onClick={() => fileRef.current?.click()}>
-              Importar
+              <Upload size={18} /> Importar
             </button>
           </div>
           <input
