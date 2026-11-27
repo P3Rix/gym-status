@@ -1536,3 +1536,157 @@ body:has(.rest-bar) .fab {
 .avatar-stack .avatar.has-img {
   border: 2px solid var(--surface);
 }
+
+/* ---------- Ilustraciones ---------- */
+
+.avatar.has-art {
+  padding: 3px;
+  background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--cat) 30%, transparent);
+  overflow: hidden;
+}
+
+.avatar.has-art img {
+  object-fit: contain;
+}
+
+.avatar-stack .avatar.has-art {
+  border: 2px solid var(--surface);
+}
+
+.illustration {
+  position: relative;
+  margin: 0;
+  padding: 16px 16px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(80% 90% at 50% 40%, color-mix(in srgb, var(--cat) 16%, transparent), transparent 70%),
+    var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.illustration-frames {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+  height: 180px;
+}
+
+.illustration-frames img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-width: 0;
+}
+
+/* Reproduciendo: las dos posiciones superpuestas, alternando. */
+.illustration.playing .illustration-frames {
+  grid-template-columns: 1fr;
+  height: 210px;
+}
+
+.illustration.playing .illustration-frames img {
+  grid-area: 1 / 1;
+}
+
+.illustration.playing .frame-2 {
+  animation: rep 2.4s ease-in-out infinite;
+}
+
+@keyframes rep {
+  0%,
+  42% {
+    opacity: 0;
+  }
+  50%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.illustration .icon-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.illustration figcaption {
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.hint a {
+  color: var(--accent);
+}
+
+.art-field summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.art-field summary::-webkit-details-marker {
+  display: none;
+}
+
+.art-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.art-current img {
+  width: 40px;
+  height: 40px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  object-fit: contain;
+}
+
+.art-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  gap: 8px;
+  max-height: 228px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.art-tile {
+  aspect-ratio: 1;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+}
+
+.art-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.art-tile.none {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.art-tile.on {
+  border-color: var(--accent);
+  background: rgb(163 230 53 / 0.12);
+}

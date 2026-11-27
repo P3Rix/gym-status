@@ -7,6 +7,8 @@ export interface Exercise {
   category: CategoryId
   /** Foto del ejercicio (reducida), guardada en el propio dispositivo. */
   image?: Blob
+  /** Ilustración incluida en la app (public/exercises/<slug>-1|2.svg). La foto propia tiene prioridad. */
+  illustration?: string
   createdAt: number
 }
 
@@ -57,13 +59,31 @@ db.version(2)
 // v3: rutinas.
 db.version(3).stores({ routines: '++id, name' })
 
+// v4: ilustraciones para los ejercicios por defecto (también si se renombraron después, se busca por nombre).
+db.version(4).upgrade(async (tx) => {
+  const table = tx.table('exercises') as Table<Exercise, number>
+  for (const ex of await table.toArray()) {
+    const slug = defaultIllustration(ex.name)
+    if (slug && !ex.illustration) await table.update(ex.id, { illustration: slug })
+  }
+})
+
+export function defaultIllustration(name: string): string | undefined {
+  return DEFAULT_EXERCISES.find(([n]) => n.toLowerCase() === name.trim().toLowerCase())?.[2]
+}
+
+/** URL de la ilustración: posición inicial (1) o final (2). */
+export function illustrationUrl(slug: string, pos: 1 | 2 = 2): string {
+  return `${import.meta.env.BASE_URL}exercises/${slug}-${pos}.svg`
+}
+
 db.on('populate', (tx) => seedDefaults(tx.table('exercises') as Table<Exercise, number>))
 
 async function seedDefaults(table: Table<Exercise, number>) {
   const names = new Set((await table.toArray()).map((e) => e.name.toLowerCase()))
   const now = Date.now()
   const missing = DEFAULT_EXERCISES.filter(([n]) => !names.has(n.toLowerCase())).map(
-    ([name, category], i) => ({ name, category, createdAt: now + i }) as Exercise,
+    ([name, category, illustration], i) => ({ name, category, illustration, createdAt: now + i }) as Exercise,
   )
   await table.bulkAdd(missing)
 }
@@ -175,6 +195,7 @@ export async function importData(data: unknown): Promise<void> {
       ...e,
       category:
         e.category ?? DEFAULT_EXERCISES.find(([n]) => n.toLowerCase() === e.name.toLowerCase())?.[1] ?? 'otros',
+      illustration: e.illustration ?? defaultIllustration(e.name),
       ...(image ? { image: await dataUrlToBlob(image) } : {}),
     })),
   )

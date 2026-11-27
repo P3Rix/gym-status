@@ -20,6 +20,7 @@ import { category } from '../categories'
 import { navigate } from '../router'
 import { ProgressChart } from '../components/ProgressChart'
 import { ExerciseSheet } from '../components/ExerciseSheet'
+import { Illustration } from '../components/Illustration'
 import { TopBar } from '../components/TopBar'
 import { isBetter } from '../stats'
 import { useBlobUrl } from '../image'
@@ -148,6 +149,8 @@ export function ExerciseDetail({ id, routineId }: { id: number; routineId?: numb
             <img src={imageUrl} alt={exercise.name} />
           </button>
         )}
+
+        {!imageUrl && exercise.illustration && <Illustration slug={exercise.illustration} name={exercise.name} />}
 
         {lastSession ? (
           <section className="card last-card">

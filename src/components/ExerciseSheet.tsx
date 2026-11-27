@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Camera, ImagePlus, Trash2, X } from 'lucide-react'
-import { CATEGORIES, type CategoryId } from '../categories'
-import { db, type Exercise } from '../db'
+import { CATEGORIES, ILLUSTRATIONS, type CategoryId } from '../categories'
+import { db, illustrationUrl, type Exercise } from '../db'
 import { resizeImage, useBlobUrl } from '../image'
 
 interface Props {
@@ -18,6 +18,7 @@ export function ExerciseSheet({ exercise, defaultCategory, onClose, onSaved }: P
   const [error, setError] = useState('')
   const [image, setImage] = useState<Blob | undefined>(exercise?.image)
   const [loadingImg, setLoadingImg] = useState(false)
+  const [illustration, setIllustration] = useState<string | undefined>(exercise?.illustration)
   const inputRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const preview = useBlobUrl(image)
@@ -53,8 +54,9 @@ export function ExerciseSheet({ exercise, defaultCategory, onClose, onSaved }: P
     }
     let id = exercise?.id
     // En Dexie, `image: undefined` en un update borra la foto.
-    if (id) await db.exercises.update(id, { name: trimmed, category: cat, image })
-    else id = await db.exercises.add({ name: trimmed, category: cat, image, createdAt: Date.now() } as Exercise)
+    const data = { name: trimmed, category: cat, image, illustration }
+    if (id) await db.exercises.update(id, data)
+    else id = await db.exercises.add({ ...data, createdAt: Date.now() } as Exercise)
     onClose()
     onSaved?.(id!)
   }
@@ -119,7 +121,11 @@ export function ExerciseSheet({ exercise, defaultCategory, onClose, onSaved }: P
           ) : (
             <button type="button" className="photo-drop" onClick={() => fileRef.current?.click()} disabled={loadingImg}>
               <ImagePlus size={22} />
-              {loadingImg ? 'Procesando…' : 'Hacer foto o elegir de la galería'}
+              {loadingImg
+                ? 'Procesando…'
+                : illustration
+                  ? 'Usar una foto tuya en vez del dibujo'
+                  : 'Hacer foto o elegir de la galería'}
             </button>
           )}
           <input
@@ -134,6 +140,42 @@ export function ExerciseSheet({ exercise, defaultCategory, onClose, onSaved }: P
             }}
           />
         </div>
+
+        <details className="field art-field" open={!exercise?.illustration && !image}>
+          <summary>
+            <span>Dibujo {image ? '(se muestra tu foto)' : ''}</span>
+            <span className="art-current">
+              {illustration ? (
+                <img src={illustrationUrl(illustration)} alt="" />
+              ) : (
+                <span className="muted small">Ninguno</span>
+              )}
+              <span className="muted small">Cambiar</span>
+            </span>
+          </summary>
+          <div className="art-grid">
+            <button
+              type="button"
+              className={`art-tile none ${!illustration ? 'on' : ''}`}
+              onClick={() => setIllustration(undefined)}
+            >
+              Ninguno
+            </button>
+            {[...ILLUSTRATIONS]
+              .sort((a, b) => Number(b.cat === cat) - Number(a.cat === cat))
+              .map((il) => (
+                <button
+                  type="button"
+                  key={il.slug}
+                  className={`art-tile ${illustration === il.slug ? 'on' : ''}`}
+                  onClick={() => setIllustration(il.slug)}
+                  title={il.label}
+                >
+                  <img src={illustrationUrl(il.slug)} alt={il.label} loading="lazy" />
+                </button>
+              ))}
+          </div>
+        </details>
 
         <button type="submit" className="btn primary big" disabled={!name.trim() || loadingImg}>
           {exercise ? 'Guardar cambios' : 'Crear ejercicio'}

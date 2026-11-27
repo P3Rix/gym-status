@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
-import { Bell, Download, ShieldCheck, Timer, Upload } from 'lucide-react'
+import { Bell, Download, Info, ShieldCheck, Timer, Upload } from 'lucide-react'
 import { db, exportData, importData, today } from '../db'
 import { TopBar } from '../components/TopBar'
 import { setPrefs, usePrefs } from '../settings'
@@ -151,6 +151,21 @@ export function Settings() {
             }}
           />
           {msg && <p className="hint">{msg}</p>}
+        </section>
+
+        <section className="card">
+          <div className="card-head">
+            <Info size={16} />
+            <h2>Créditos</h2>
+          </div>
+          <p className="hint">
+            Ilustraciones de ejercicios: <a href="https://github.com/everkinetic/data">Everkinetic</a> (Greg Priday y
+            colaboradores), con licencia{' '}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es">CC BY-SA 4.0</a>. Adaptadas al tema oscuro
+            (fondo eliminado, trazo aclarado); las versiones adaptadas mantienen la misma licencia.{' '}
+            <a href={`${import.meta.env.BASE_URL}exercises/LICENSE.md`}>Detalles</a>.
+          </p>
+          <p className="hint">Iconos: Lucide (ISC) · Fuente: Inter (SIL OFL).</p>
         </section>
       </main>
     </>

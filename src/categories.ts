@@ -14,32 +14,43 @@ export function category(id: string | undefined) {
   return CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[CATEGORIES.length - 1]
 }
 
-export const DEFAULT_EXERCISES: [string, CategoryId][] = [
-  ['Press banca', 'pecho'],
-  ['Press inclinado con mancuernas', 'pecho'],
-  ['Aperturas con mancuernas', 'pecho'],
-  ['Cruce de poleas', 'pecho'],
-  ['Fondos en paralelas', 'pecho'],
-  ['Dominadas', 'espalda'],
-  ['Jalón al pecho', 'espalda'],
-  ['Remo con barra', 'espalda'],
-  ['Remo en polea baja', 'espalda'],
-  ['Peso muerto', 'espalda'],
-  ['Sentadilla', 'piernas'],
-  ['Prensa de piernas', 'piernas'],
-  ['Zancadas', 'piernas'],
-  ['Extensión de cuádriceps', 'piernas'],
-  ['Curl femoral', 'piernas'],
+/**
+ * Ejercicios por defecto: [nombre, grupo, ilustración].
+ * Las ilustraciones (public/exercises/<slug>-1.svg y -2.svg) son de Everkinetic, CC BY-SA 4.0.
+ */
+export const DEFAULT_EXERCISES: [string, CategoryId, string?][] = [
+  ['Press banca', 'pecho', 'bench-press'],
+  ['Press inclinado con mancuernas', 'pecho', 'dumbbell-incline-bench-press'],
+  ['Aperturas con mancuernas', 'pecho', 'dumbbell-flys'],
+  ['Cruce de poleas', 'pecho', 'cable-crossover'],
+  ['Fondos en paralelas', 'pecho', 'chest-dips'],
+  ['Dominadas', 'espalda', 'pull-ups'],
+  ['Jalón al pecho', 'espalda', 'underhand-pull-downs'],
+  ['Remo con barra', 'espalda', 'reverse-grips-bent-over-barbell-rows'],
+  ['Remo en polea baja', 'espalda', 'seated-cable-rows'],
+  ['Peso muerto', 'espalda', 'barbell-dead-lifts'],
+  ['Sentadilla', 'piernas', 'barbell-squat'],
+  ['Prensa de piernas', 'piernas', 'leg-press'],
+  ['Zancadas', 'piernas', 'dumbbell-lunges'],
+  ['Extensión de cuádriceps', 'piernas', 'leg-extensions'],
+  ['Curl femoral', 'piernas', 'lying-leg-curl-machine'],
   ['Hip thrust', 'piernas'],
-  ['Elevación de gemelos', 'piernas'],
-  ['Press militar', 'hombros'],
-  ['Elevaciones laterales', 'hombros'],
-  ['Pájaros', 'hombros'],
+  ['Elevación de gemelos', 'piernas', 'standing-calf-raises-using-machine'],
+  ['Press militar', 'hombros', 'seated-military-press'],
+  ['Elevaciones laterales', 'hombros', 'lateral-dumbbell-raises'],
+  ['Pájaros', 'hombros', 'bent-over-rear-deltoid-raise-with-head-on-bench'],
   ['Face pull', 'hombros'],
-  ['Curl con barra', 'brazos'],
-  ['Curl martillo', 'brazos'],
-  ['Press francés', 'brazos'],
-  ['Extensión de tríceps en polea', 'brazos'],
-  ['Crunch en polea', 'core'],
+  ['Curl con barra', 'brazos', 'biceps-curls-with-barbell'],
+  ['Curl martillo', 'brazos', 'biceps-hammer-curl-with-dumbbell'],
+  ['Press francés', 'brazos', 'lying-close-grip-triceps-press-to-chin-with-barbell'],
+  ['Extensión de tríceps en polea', 'brazos', 'triceps-pushdown-with-cable'],
+  ['Crunch en polea', 'core', 'seated-ab-crunch-with-cable'],
   ['Elevación de piernas colgado', 'core'],
 ]
+
+/** Ilustraciones disponibles para elegir en cualquier ejercicio. */
+export const ILLUSTRATIONS = DEFAULT_EXERCISES.filter(([, , slug]) => slug).map(([label, cat, slug]) => ({
+  slug: slug!,
+  label,
+  cat,
+}))
